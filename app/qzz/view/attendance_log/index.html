@@ -1,0 +1,349 @@
+{extend name="common/base"/}
+<!-- 主体 -->
+{block name="body"}
+<div class="p-3">
+    <form class="layui-form gg-form-bar border-t border-x">
+        <div class="layui-input-inline" style="width:200px; margin-left: 24px;">
+                <input id="search1" type="text" name="keywords" placeholder="按照员工姓名搜索" class="layui-input"/>
+        </div>
+        <div class="layui-input-block layui-input-inline" style="margin-left: 0px;">
+            <input type="text" class="layui-input" style="width: 367px; text-align: left"
+                   id="ID-laydate-shortcut-range-datetime" placeholder="按照日期区间搜索">
+        </div>
+        <div class="layui-input-inline" style="margin-left: 20px;">
+            <button id="search-btn" class="layui-btn layui-btn-normal" lay-submit>点击搜索</button>
+        </div>
+        <div class="layui-input-inline" style="width: 45px; margin-left: 20px;">
+            <button id="submit-res" type="button" class="layui-btn layui-btn-fluid">↺</button>
+        </div>
+        <div class="layui-input-inline" style="margin-left: 290px">
+            <div style="margin-top: 0px;">切换日间/夜间模式</div>
+            <div style="margin-left: 37px"><input type="checkbox" name="AAA" lay-skin="switch" lay-filter="theme-switch"></div>
+        </div>
+    </form>
+    <table id="type" style=""></table>
+</div>
+
+
+<script type="text/html" id="bar">
+    <a class="layui-btn layui-btn-xs" lay-event="edit">完成提交</a>
+</script>
+{/block}
+<!-- /主体 -->
+
+<!-- 脚本 -->
+{block name="script"}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lunar-javascript/1.6.12/lunar.min.js"></script>
+<script src="//unpkg.com/layui@2.9.18/dist/layui.js"></script>
+<script>
+    const moduleInit = ['tool'];
+
+
+
+    function gouguInit() {
+        var table = layui.table, tool = layui.tool, form = layui.form, util = layui.util;
+
+
+        layui.pageTable = table.render({
+            elem: '#type',  // 对应 HTML 中的元素 ID
+            toolbar: '#toolbar',
+            page: true,
+            limits: [10, 20, 30, 50],
+            limit: 10,
+            even: true,  // 奇偶行变色
+            url: '/qzz/attendance_log/index',  // 数据接口
+            cols: [[
+                {type: 'numbers', title: '序号', align: 'center', width: 80},
+                {field: 'nickname', title: '员工姓名', align: 'center', width: 130},
+                {field: 'check_in_time', title: '签到时间', align: 'center'},
+                {
+                    field: 'is_late', title: '是否迟到', align: 'center',
+                    templet: function(d) {
+                        // 判断是否迟到
+                        if (d.is_late === '已迟到') {
+                            return '<span style="color: red;">' + d.is_late + '</span>';  // 迟到显示红色
+                        } else {
+                            return '<span style="color: blue;">' + d.is_late + '</span>';  // 未迟到显示蓝色
+                        }
+                    }
+                },
+                {field: 'check_out_time', title: '签退时间', align: 'center'},
+                {
+                    field: 'overtime_hours', title: '是否加班', align: 'center',
+                    templet: function(d) {
+                        // 判断 overtime_hours 是否为 null
+                        if (d.overtime_hours === null || d.overtime_hours === '未加班') {
+                            return '<span style="color: blue;">未加班</span>';
+                        } else {
+                            return '<span style="color: red;">' + d.overtime_hours + '</span>';
+                        }
+                    }
+                }
+            ]]
+        });
+
+
+
+        // 监听 员工姓名 和 时间区间搜索 按钮的点击事件
+        document.getElementById('search-btn').addEventListener('click', function () {
+            event.preventDefault(); // 阻止表单默认提交行为
+            // 获取输入框的值
+            const inputValue = document.getElementById('ID-laydate-shortcut-range-datetime').value;
+            const keywords = document.getElementById('search1').value; // 获取关键词输入框的值
+            const timeRange = inputValue.split(' - ');
+
+            // 如果时间区间为空，设定为 null
+            let startTime = '';
+            let endTime = '';
+
+            // 如果三个都为空，则显示
+            if (inputValue === '' && keywords === '') {
+                alert('请输入关键词或时间区间搜索！');
+                return;
+            }
+
+            if (timeRange.length === 2) {
+                startTime = timeRange[0].trim(); // 开始时间
+                endTime = timeRange[1].trim();   // 结束时间
+
+                // 检查开始时间是否早于结束时间
+                if (startTime >= endTime) {
+                    alert('请确保开始时间早于结束时间！');
+                    return;
+                }
+            }
+
+            console.log(startTime, endTime);
+            console.log(keywords);
+
+            // 重新加载表格并传递时间范围和关键词参数
+            table.reload('type', {
+                url: '/qzz/attendance_log/data', // 后端接口地址
+                where: {
+                    start: startTime, // 传递开始时间，若为空则传递空字符串
+                    end: endTime,     // 传递结束时间，若为空则传递空字符串
+                    keywords: keywords || '' // 传递关键词，若为空则传递空字符串
+                },
+                page: {
+                    curr: 1 // 重新从第 1 页开始
+                }
+            });
+        });
+
+
+
+
+
+
+        // 重置表格↺
+        document.getElementById('submit-res').addEventListener('click', function() {
+            // 执行 table.reload 方法
+            table.reload('type', {
+                url: '/qzz/attendance_log/index',
+                where: {
+                    // 不传递任何关键词以查看全部任务
+                    keywords: '',
+                    start: '',
+                    end: ''
+                },
+                page: {
+                    curr: 1 // 重新从第 1 页开始
+                }
+            });
+            // 将输入框内容设置为空字符串
+            document.getElementById('search1').value = '';
+            document.getElementById('ID-laydate-shortcut-range-datetime').value = '';
+        });
+
+
+        layui.use(['form'], function () {
+            var form = layui.form;
+
+            // 监听日间/夜间模式切换
+            form.on('switch(theme-switch)', function(data) {
+                if (data.elem.checked) {
+                    // 切换到夜间模式
+                    document.body.classList.add('night-mode');
+                } else {
+                    // 切换回默认模式
+                    document.body.classList.remove('night-mode');
+                }
+            });
+        });
+
+        // document.getElementById('doggo').addEventListener('change', function() {
+        //     if (this.checked) {
+        //         document.body.classList.add('night-mode');
+        //     } else {
+        //         document.body.classList.remove('night-mode');
+        //     }
+        // });
+
+
+
+
+    }
+
+
+
+
+    // 渲染日期时间范围 输入框
+    layui.use(function () {
+        var laydate = layui.laydate;
+        var util = layui.util;
+        // 日期时间范围
+        laydate.render({
+            elem: "#ID-laydate-shortcut-range-datetime",
+            type: "datetime",
+            range: true,
+            shortcuts: [
+                {
+                    text: "上个月",
+                    value: function () {
+                        var date = new Date();
+                        var year = date.getFullYear();
+                        var month = date.getMonth();
+                        return [
+                            new Date(year, month - 1, 1),
+                            new Date(year, month, 0, 23, 59, 59)
+                        ];
+                    }
+                },
+                {
+                    text: "这个月",
+                    value: function () {
+                        var date = new Date();
+                        var year = date.getFullYear();
+                        var month = date.getMonth();
+                        return [
+                            new Date(year, month, 1),
+                            new Date(year, month + 1, 0, 23, 59, 59)
+                        ];
+                    }
+                },
+                {
+                    text: "下个月",
+                    value: function () {
+                        var date = new Date();
+                        var year = date.getFullYear();
+                        var month = date.getMonth();
+                        return [
+                            new Date(year, month + 1, 1),
+                            new Date(year, month + 2, 0, 23, 59, 59)
+                        ];
+                    }
+                }
+            ]
+        });
+    });
+
+
+
+
+</script>
+<style>
+
+
+    body.night-mode {
+        background-color: #2e2e2e;
+        color: #ddd;
+    }
+
+    body.night-mode .layui-form {
+        background-color: #444;
+        color: #ddd;
+    }
+
+
+    /* 夜间模式下输入框背景和文字颜色 */
+    body.night-mode .layui-input {
+        background-color: #555;  /* 输入框背景颜色 */
+        color: #f0f0f0;          /* 输入框文字颜色 */
+        border-color: #444;      /* 输入框边框颜色 */
+    }
+
+    /* 输入框获得焦点时的样式 */
+    body.night-mode .layui-input:focus {
+        border-color: #00aaff;  /* 焦点时的边框颜色 */
+        background-color: #444; /* 焦点时的背景颜色 */
+        color: #fff;            /* 焦点时的文字颜色 */
+    }
+
+    /* 输入框的 placeholder 文字颜色 */
+    body.night-mode .layui-input::placeholder {
+        color: #bbb; /* 设置placeholder文字颜色 */
+    }
+
+    /* 改变日期区间输入框的样式 */
+    body.night-mode #ID-laydate-shortcut-range-datetime {
+        background-color: #555;  /* 日期输入框背景颜色 */
+        color: #f0f0f0;          /* 日期输入框文字颜色 */
+        border-color: #444;      /* 日期输入框边框颜色 */
+    }
+
+    /* 改变日期区间输入框的 placeholder 文字颜色 */
+    body.night-mode #ID-laydate-shortcut-range-datetime::placeholder {
+        color: #bbb; /* 设置日期输入框的 placeholder 文字颜色 */
+    }
+
+
+
+
+    /* 表格标题和数据 */
+    body.night-mode .layui-table th {
+        background-color: #555;
+        color: #fff;
+    }
+
+    body.night-mode .layui-table td {
+        background-color: #444;
+        color: #f0f0f0;
+    }
+    /* 夜间模式下的迟到和加班字体颜色 */
+    body.night-mode .layui-table td span {
+        color: #f0f0f0 !important;  /* 将默认的字体颜色设为白色 */
+    }
+
+    /* 迟到的字体颜色 */
+    body.night-mode .layui-table td span[style*="color: red;"] {
+        color: #ff6347 !important; /* 红色调整为一种亮色，如番茄色 */
+    }
+
+    /* 未迟到的字体颜色 */
+    body.night-mode .layui-table td span[style*="color: blue;"] {
+        color: #87cefa !important; /* 蓝色调整为浅蓝色 */
+    }
+
+    /* 加班的字体颜色 */
+    body.night-mode .layui-table td span[style*="color: red;"]:not([style*="color: blue;"]) {
+        color: #ff4500 !important; /* 将加班的红色调整为另一种亮色 */
+    }
+
+    /* 未加班的字体颜色 */
+    body.night-mode .layui-table td span[style*="color: blue;"]:not([style*="color: red;"]) {
+        color: #add8e6 !important; /* 将未加班的蓝色调整为浅蓝色 */
+    }
+
+
+    /* 表格行高亮颜色 */
+    body.night-mode .layui-table tr:hover {
+        background-color: #444;
+    }
+
+    body.night-mode .layui-table-column {
+        background-color: #444;
+        color: #ddd;
+    }
+
+    body.night-mode .layui-laypage-btn {
+        background-color: #444;
+        color: #ddd;
+    }
+
+    body.night-mode select {
+        background-color: #444;
+        color: #ddd;
+    }
+
+</style>
+{/block}
