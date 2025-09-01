@@ -1,0 +1,322 @@
+{extend name="common/base" /}
+
+<!-- 主体 -->
+{block name="body"}
+<div class="wrapper">
+<!--<canvas></canvas>-->
+<div class="container">
+    <div class="laytable-cell-space">
+        <h1 style="font-size: 36px; padding: 10px 0;">欢迎使用请假模块</h1>
+        <hr class="layui-border-green">
+    </div>
+
+    <!--请假申请模块-->
+    <div class="layui-row" style="display: flex; justify-content: center; align-items: center; height: 80vh;">
+        <div class="layui-col-md6">
+            <div class="layui-card" style="border: 2px solid #16baaa; border-radius: 5px;">
+                <div class="layui-card-header" style="text-align: center; font-size: 20px;">请假申请
+                    <span style="display: block; width: 100%; height: 1.5px; background-color: #16baaa; position: absolute; bottom: -5px; left: 0;"></span>
+                </div>
+                <div class="layui-card-body">
+                    <form class="layui-form" action="" method="post" id="leaveForm">
+                        <div class="layui-form-item">
+                            <label class="layui-form-label">姓名</label>
+                            <div class="layui-input-block">
+                                <input type="text" name="name" required lay-verify="required" placeholder="请输入姓名" class="layui-input" value="{$userName}" readonly>
+                            </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label">请假类型</label>
+                            <div class="layui-input-block">
+                                <select name="leave_type" lay-verify="required">
+                                    <option value="">请选择请假类型</option>
+                                    <option value="vacation">年假</option>
+                                    <option value="sick">病假</option>
+                                    <option value="personal">事假</option>
+                                    <option value="other">其他</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label">请假原因</label>
+                            <div class="layui-input-block">
+                                <textarea name="reason" required lay-verify="required" placeholder="请输入请假原因" class="layui-textarea"></textarea>
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <label class="layui-form-label">请假时间</label>
+                            <div class="layui-input-block">
+                                <input type="text" class="layui-input" id="leave-date" placeholder="选择请假时间" required lay-verify="required" name="leave_date">
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <div class="layui-input-block" style="display: flex; justify-content: center; margin-left: -1px">
+                                <button class="layui-btn" lay-submit lay-filter="submitLeave" style="margin-right: 10px;">提交请假申请</button>
+                                <button class="layui-btn" lay-event="process">查看申请状况</button>
+                            </div>
+                        </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+</div>
+{/block}
+<!-- /主体 -->
+
+<!-- 脚本 -->
+{block name="script"}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lunar-javascript/1.6.12/lunar.min.js"></script>
+<script src="//unpkg.com/layui@2.9.18/dist/layui.js"></script>
+
+<script>
+    const moduleInit = ['tool'];
+
+    layui.use(['form', 'layer', 'jquery', 'laydate'], function() {
+        var laydate = layui.laydate;
+        laydate.render({
+            elem: '#leave-date', //指定元素
+            type: 'datetime',
+            range: true //开启范围选择
+        });
+
+        var form = layui.form;
+        var layer = layui.layer;
+        var $ = layui.jquery;
+        var tool = layui.tool;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+
+        // 监听 "查看申请状况" 按钮点击事件
+        $(document).on('click', 'button[lay-event="process"]', function(){
+            // 阻止默认行为
+            event.preventDefault();
+            // 执行你需要的操作
+            tool.side("/qzz/leave/process");  // 假设这里是打开查看申请状况的页面
+        });
+
+
+
+
+
+
+
+///////////////////////////////////////////////////////////////////////////////////////////
+        // 页面加载时设置表单默认值
+
+        var employeeStatus = "<?php echo htmlentities($employeeStatus); ?>";
+        var startDate = "<?php echo htmlentities($startDate); ?>";
+        var endDate = "<?php echo htmlentities($endDate); ?>";
+        var reason = "<?php echo htmlentities($reason); ?>";
+        var leaveType = "<?php echo htmlentities($leaveType); ?>";
+        var status = "<?php echo htmlentities($status); ?>";
+
+        console.log(employeeStatus); // 1
+        console.log(startDate); // 2024-10-19 00:00:00
+        console.log(reason);
+
+
+
+        if (employeeStatus === "2") {
+            // 如果为 2，除姓名外，其他输入框置空
+            $('select[name="leave_type"]').val('');
+            $('textarea[name="reason"]').val('');
+            $('input[name="leave_date"]').val('');
+        } else if (employeeStatus === "1") {
+            // 如果为 1，输入框自动填充数据库的字段
+            $('select[name="leave_type"]').val(leaveType).prop('disabled', true); // 不允许修改
+            $('textarea[name="reason"]').val(reason).prop('disabled', true); // 不允许修改
+            var dateRange = startDate + ' - ' + endDate;
+            $('input[name="leave_date"]').val(dateRange).prop('disabled', true); // 不允许修改
+
+            // 按键失效
+            const submitBtn = $('button[lay-filter="submitLeave"]');
+            if (status === "1") {
+                submitBtn.prop('disabled', true).text('已提交，请等待审批...'); // 更改按钮文本
+            } else if (status === "2") {
+                submitBtn.prop('disabled', true).text('已提交，审批通过...'); // 更改按钮文本
+            } else if (status === "-1") {
+                submitBtn.prop('disabled', true).text('已提交，审批不通过...'); // 更改按钮文本
+            }
+
+        }
+        form.render();  // 更新表单渲染
+
+///////////////////////////////////////////////////////////////////////////////////////////
+        form.on('submit(submitLeave)', function(data) {
+            // 禁用提交按钮
+            const submitBtn = $('button[lay-filter="submitLeave"]');
+            submitBtn.prop('disabled', true).text('已提交，请等待审批...'); // 更改按钮文本
+
+            // 发送 Ajax 请求
+            $.ajax({
+                type: 'POST',
+                url: '/qzz/leave/add',  // 请假申请的后端接口
+                data: data.field,
+                success: function(res) {
+                    if (res.code === 0) {
+                        layer.msg(res.msg, { icon: 1 }); // 提交成功
+                    } else {
+                        layer.msg(res.msg, { icon: 2 }); // 提交失败
+                    }
+                },
+                error: function() {
+                    layer.msg('网络错误，请稍后重试', { icon: 2 }); // 网络错误处理
+                },
+                // complete: function() {
+                //     // 在请求完成后启用按钮
+                //     submitBtn.prop('disabled', false).text('提交请假申请'); // 恢复按钮文本
+                // }
+            });
+
+            return false; // 阻止表单默认提交
+        });
+
+
+
+    });
+
+
+
+
+
+
+
+
+    //
+    // const canvas = document.querySelector("canvas");
+    // const ctx = canvas.getContext('2d');
+    //
+    //
+    // let mouseMoved = false;
+    //
+    // const pointer = {
+    //     x: .5 * window.innerWidth,
+    //     y: .5 * window.innerHeight,
+    // }
+    // const params = {
+    //     pointsNumber: 40,
+    //     widthFactor: .3,
+    //     mouseThreshold: .6,
+    //     spring: .4,
+    //     friction: .5
+    // };
+    //
+    // const trail = new Array(params.pointsNumber);
+    // for (let i = 0; i < params.pointsNumber; i++) {
+    //     trail[i] = {
+    //         x: pointer.x,
+    //         y: pointer.y,
+    //         dx: 0,
+    //         dy: 0,
+    //     }
+    // }
+    //
+    // window.addEventListener("click", e => {
+    //     updateMousePosition(e.pageX, e.pageY);
+    // });
+    // window.addEventListener("mousemove", e => {
+    //     mouseMoved = true;
+    //     updateMousePosition(e.pageX, e.pageY);
+    // });
+    // window.addEventListener("touchmove", e => {
+    //     mouseMoved = true;
+    //     updateMousePosition(e.targetTouches[0].pageX, e.targetTouches[0].pageY);
+    // });
+    //
+    // function updateMousePosition(eX, eY) {
+    //     pointer.x = eX;
+    //     pointer.y = eY;
+    // }
+    //
+    // setupCanvas();
+    // update(0);
+    // window.addEventListener("resize", setupCanvas);
+    //
+    //
+    // function update(t) {
+    //
+    //
+    //     if (!mouseMoved) {
+    //         pointer.x = (.5 + .3 * Math.cos(.002 * t) * (Math.sin(.005 * t))) * window.innerWidth;
+    //         pointer.y = (.5 + .2 * (Math.cos(.005 * t)) + .1 * Math.cos(.01 * t)) * window.innerHeight;
+    //     }
+    //
+    //     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    //     trail.forEach((p, pIdx) => {
+    //         const prev = pIdx === 0 ? pointer : trail[pIdx - 1];
+    //         const spring = pIdx === 0 ? .4 * params.spring : params.spring;
+    //         p.dx += (prev.x - p.x) * spring;
+    //         p.dy += (prev.y - p.y) * spring;
+    //         p.dx *= params.friction;
+    //         p.dy *= params.friction;
+    //         p.x += p.dx;
+    //         p.y += p.dy;
+    //     });
+    //
+    //     ctx.lineCap = "round";
+    //     ctx.beginPath();
+    //     ctx.moveTo(trail[0].x, trail[0].y);
+    //
+    //     for (let i = 1; i < trail.length - 1; i++) {
+    //         const xc = .5 * (trail[i].x + trail[i + 1].x);
+    //         const yc = .5 * (trail[i].y + trail[i + 1].y);
+    //         ctx.quadraticCurveTo(trail[i].x, trail[i].y, xc, yc);
+    //         ctx.lineWidth = params.widthFactor * (params.pointsNumber - i);
+    //         ctx.stroke();
+    //     }
+    //     ctx.lineTo(trail[trail.length - 1].x, trail[trail.length - 1].y);
+    //     ctx.stroke();
+    //
+    //     window.requestAnimationFrame(update);
+    // }
+    //
+    // function setupCanvas() {
+    //     canvas.width = window.innerWidth;
+    //     canvas.height = window.innerHeight;
+    // }
+
+
+</script>
+<style>
+    .layui-card {
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); /* 添加阴影效果 */
+        transition: box-shadow 0.3s ease; /* 添加平滑过渡效果 */
+    }
+
+    .layui-card:hover {
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3); /* 鼠标悬停时增强阴影效果 */
+    }
+
+
+
+    .wrapper {
+        position: relative; /* 确保可以相对定位 */
+        width: 100vw;
+        height: 100vh;
+    }
+
+    canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: 10; /* 确保 canvas 在最上层 */
+        pointer-events: none; /* 使鼠标穿透 Canvas 与页面内容互动 */
+    }
+
+    .container {
+        position: relative;
+        z-index: 1; /* 确保内容在 canvas 之下 */
+    }
+
+
+
+</style>
+{/block}
+
