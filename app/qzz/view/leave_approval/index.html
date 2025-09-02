@@ -1,0 +1,278 @@
+{extend name="common/base"/}
+<!-- 主体 -->
+{block name="body"}
+<div class="p-3">
+    <form class="layui-form gg-form-bar border-t border-x">
+        <div class="layui-input-inline" style="width:200px;">
+            <input id="search" type="text" name="keywords" placeholder="按照员工姓名搜索" class="layui-input"/>
+        </div>
+        <div class="layui-input-inline">
+            <button class="layui-btn layui-btn-normal" id="search-btn">点击搜索</button>
+            <button id="filter-unapproved" class="layui-btn layui-bg-red layui-btn-normal">点击查看未审批</button>
+        </div>
+        <div class="layui-input-inline" style="width: 45px; margin-left: 20px;">
+            <button id="submit-res" type="button" class="layui-btn layui-btn-fluid">↺</button>
+        </div>
+    </form>
+    <table id="type" style=""></table>
+</div>
+
+
+<script type="text/html" id="bar">
+    <a class="layui-btn layui-btn-xs" lay-event="edit">完成提交</a>
+</script>
+{/block}
+<!-- /主体 -->
+
+<!-- 脚本 -->
+{block name="script"}
+<script>
+    const moduleInit = ['tool'];
+
+
+
+    function gouguInit() {
+        var table = layui.table, tool = layui.tool, form = layui.form, util = layui.util;
+
+
+        layui.pageTable = table.render({
+            elem: '#type',  // 对应 HTML 中的元素 ID
+            toolbar: '#toolbar',
+            page: true,
+            limits: [10, 20, 30, 50],
+            limit: 10,
+            even: true,  // 奇偶行变色
+            url: '/qzz/leave_approval/index',  // 数据接口
+            cols: [[
+                {type: 'numbers', title: '序号', align: 'center', width: 80},
+                {field: 'employee_name', title: '请假员工', align: 'center', width: 130},
+                {
+                    field: 'leave_type', title: '请假类型', align: 'center', width: 130,
+                    templet: function(d) {
+                        // 根据 leave_type 的值返回相应的文本
+                        switch (d.leave_type) {
+                            case 'vacation':
+                                return '<span style="color: #ff9800;">年假</span>';
+                            case 'sick':
+                                return '<span style="color: #f44336;">病假</span>';
+                            case 'personal':
+                                return '<span style="color: #2196F3;">事假</span>';
+                            case 'other':
+                                return '<span style="color: #9E9E9E;">其他</span>';
+                        }
+                    }
+                },
+                {field: 'start_date', title: '开始时间', align: 'center'},
+                {field: 'end_date', title: '结束时间', align: 'center'},
+                {
+                    field: 'reson', width: 130, align: 'center',
+                    title: '查看请假原因',
+                    templet: function (d) {
+                        return '<button class="layui-btn layui-btn-xs" onclick="viewReason(' + d.id + ')">点击查看</button>';
+                    }
+                },
+                {
+                    field: 'employee_status', title: '员工状态', width: 130, align: 'center', templet: function (d) {
+                        return d.employee_status === 1
+                            ? '<span style="color: #ef0202;">请假申请中</span>'
+                            : '<span style="color: #06c32c;">已销假</span>';
+                    }
+                },
+                {
+                    field: 'status', width: 130, title: '审批状态', align: 'center',
+                    templet: function(d) {
+                        // 判断状态是否为 1，显示不同的文本和颜色
+                        if (d.status === 1) {
+                            return '<span style="color: #ff001f;">未审批</span>';
+                        } else if (d.status === 2) {
+                            return '<span style="color: #06c32c;">审批通过</span>';
+                        } else if (d.status === -1) {
+                            return '<span style="color: #073def;">驳回</span>';
+                        }
+                    }
+                },
+
+                {
+                    field: 'status', title: '审批', align: 'center', width: 130,
+                    templet: function(d) {
+                        // 判断状态是否为已完成，如果是则禁用按钮
+                        if (!(d.status === 1)) {
+                            return '<button class="layui-btn layui-btn-xs layui-btn-disabled" disabled>已审批</button>';
+                        } else {
+                            return '<button class="layui-btn layui-btn-xs" lay-event="edit">点击审批</button>';
+                        }
+                    }
+                }
+            ]]
+        });
+
+
+
+        // 点击审批
+        table.on('tool()', function(obj) {
+            var data = obj.data; // 获取当前行的数据
+            console.log(data);
+            if (obj.event === 'edit') {
+                // 弹出选择框：一个“审批通过”  一个“驳回请假”
+                layer.confirm('请选择审批操作', {
+                    icon: 3,
+                    title: '审批操作',
+                    btn: ['审批通过', '驳回申请'],  // 设置两个按钮
+                    className: 'custom-layer' // 自定义类
+                }, function(index) {
+                    // 点击“审批通过”的回调
+                    $.ajax({
+                        url: '/qzz/leave_approval/approval', // 后端接口地址
+                        type: 'POST',
+                        data: { id: data.id, status: 2 }, // 传递 id 和状态值 (假设2代表“审批通过”)
+                        success: function(res) {
+                            if (res.success) {
+                                layer.msg('状态更新成功');
+                                obj.update({ status: 2 }); // 更新表格显示
+                            } else {
+                                layer.msg('状态更新失败');
+                            }
+                        },
+                        error: function() {
+                            layer.msg('请求失败');
+                        }
+                    });
+                    layer.close(index); // 关闭确认框
+                }, function() {
+                    // 点击“驳回”的回调
+                    $.ajax({
+                        url: '/qzz/leave_approval/approval', // 后端接口地址
+                        type: 'POST',
+                        data: { id: data.id, status: -1 }, // 传递 id 和状态值 (假设-1代表“驳回”)
+                        success: function(res) {
+                            if (res.success) {
+                                layer.msg('状态已驳回');
+                                obj.update({ status: -1 }); // 更新表格显示
+                            } else {
+                                layer.msg('状态更新失败');
+                            }
+                        },
+                        error: function() {
+                            layer.msg('请求失败');
+                        }
+                    });
+                });
+            }
+        });
+
+
+
+
+        // 按照员工姓名搜索
+        document.getElementById('search-btn').addEventListener('click', function() {
+            event.preventDefault(); // 阻止默认行为
+            const employeeName = document.getElementById('search').value;
+            layui.table.reload('type', {
+                url: '/qzz/leave_approval/index',
+                where: {
+                    employeeName: employeeName // 传递关键词
+                },
+                page: {
+                    curr: 1 // 重新从第 1 页开始
+                }
+            });
+            return false; // 阻止默认提交行为
+        });
+
+
+
+
+        // 重置表格↺
+        document.getElementById('submit-res').addEventListener('click', function() {
+            // 执行 table.reload 方法
+            table.reload('type', {
+                url: '/qzz/leave_approval/index',
+                where: {
+                    status: 0,
+                    employeeName: ''
+                },
+                page: {
+                    curr: 1 // 重新从第 1 页开始
+                }
+            });
+            // 将输入框内容设置为空字符串
+            document.getElementById('search').value = '';
+        });
+
+
+    }
+
+    // 查看原图
+    function viewReason(taskId) {
+        // 发起 AJAX 请求获取任务详细信息
+        $.ajax({
+            url: '/qzz/leave_approval/reason',  // 获取任务详细信息的接口
+            type: 'GET',
+            data: { id: taskId },
+            success: function(res) {
+                // 使用 layer 弹出描述信息
+                if (res.code === 0) {
+                    layer.open({
+                        title: '请假原因',
+                        content: res.data.reason,  // 展示查到的原因
+                        area: ['600px', '400px'],  // 弹窗大小
+                        btn: ['关闭']
+                    });
+                } else {
+                    layer.msg(res.message);  // 显示错误信息
+                }
+            },
+            error: function() {
+                layer.msg('请求失败，请稍后重试！');
+            }
+        });
+    }
+
+
+    // 点击按钮 仅查看未审批的记录
+    document.getElementById('filter-unapproved').addEventListener('click', function() {
+        event.preventDefault(); // 阻止默认行为
+        layui.table.reload('type', {
+            url: '/qzz/leave_approval/index',
+            where: {
+                status: 1 // 仅显示未审批的记录
+            },
+            page: {
+                curr: 1 // 重新从第 1 页开始
+            }
+        });
+    });
+
+
+
+
+
+
+
+</script>
+<style>
+    .custom-layer .layui-layer-btn0 {
+        background-color: #007bff; /* 设置“审批通过”按钮的颜色 */
+        color: #fff; /* 白色文字 */
+    }
+
+    .custom-layer .layui-layer-btn1 {
+        background-color: #f00 !important; /* 红色背景 */
+        color: #fff !important; /* 白色文字 */
+        border-color: #f00 !important; /* 红色边框 */
+    }
+
+    /* 如果需要在其他地方使用这些按钮样式，也可以单独定义 */
+    .layui-layer-btn0 {
+        background-color: #007bff;
+        color: #fff;
+    }
+
+    .layui-layer-btn1 {
+        background-color: #f00 !important;
+        color: #fff !important;
+        border-color: #f00 !important;
+    }
+</style>
+{/block}
+<!-- /脚本 -->
