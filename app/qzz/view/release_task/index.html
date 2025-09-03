@@ -1,0 +1,348 @@
+{extend name="common/base" /}
+
+<!-- 主体 -->
+{block name="body"}
+<div class="container">
+	<div class="laytable-cell-space">
+		<h1 style="font-size: 36px; padding: 10px 0;">欢迎使用发布任务模块</h1>
+	</div>
+
+
+	<div class="layui-fluid">
+		<div class="layui-card">
+			<!--信息显示区-->
+			<div class="layui-row">
+				<div class="layui-col-md9" style="text-align: center;">
+					<div class="layui-bg-cyan"
+						 style="height: 70px; display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: bold; text-align: center;">
+						<div class="time-display" id="db-name">
+							<h1 style="font-size: 24px; ">会议记录</h1>
+						</div>
+					</div>
+				</div>
+				<div class="layui-col-md3">
+					<div class="layui-bg-green"
+						 style="height: 70px; display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: bold; text-align: center;">
+						<div class="text-display" id="system-time" style="margin-left: 10px;"></div>
+					</div>
+				</div>
+			</div>
+
+
+			<!--签到及日历显示模块-->
+			<div class="">
+				<table style="width: 100%; height: 100%">
+					<tr>
+						<td style="width: 100%; height: 100%; display: flex; justify-content: flex-start; ">
+							<div class="laytable-cell-space" style="width: 100%; display: flex; align-items: flex-end;">
+								<div class="layui-form-item" style="display: flex; align-items: center;">
+									<label class="layui-form-label">
+										<button type="button" class="layui-btn layui-btn-lg">按照日期时间范围查询</button>
+									</label>
+									<div class="layui-input-block">
+										<input type="text" class="layui-input" style="width: 567px; text-align: center" id="ID-laydate-shortcut-range-datetime" placeholder=" - ">
+									</div>
+									<label class="layui-form-label" >
+										<button type="button" id="submit-btn" class="layui-btn layui-btn-lg">点击查询</button>
+									</label>
+									<div style="width: 45px; margin-left: 20px;">
+										<button id="submit-res" type="button" class="layui-btn layui-btn-fluid">↺</button>
+									</div>
+								</div>
+							</div>
+						</td>
+						<td style="text-align: center; padding-top: 10px; vertical-align: top">
+							<button lay-event="release" type="button" class="layui-btn layui-btn-lg layui-btn-normal layui-anim-scale">
+								发布任务
+							</button>
+						</td>
+					</tr>
+
+					<tr>
+						<td style="width: 100%; height: 100%; vertical-align: top; ">
+							<table id="tasks_records" style=""></table>
+						</td>
+						<td align="right" valign="bottom">
+							<div class="layui-inline" id="ID-laydate-cell-render"></div>
+						</td>
+					</tr>
+				</table>
+
+			</div>
+
+		</div>
+	</div>
+
+
+</div>
+
+{/block}
+<!-- /主体 -->
+
+<!-- 脚本 -->
+{block name="script"}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lunar-javascript/1.6.12/lunar.min.js"></script>
+<script src="//unpkg.com/layui@2.9.18/dist/layui.js"></script>
+<script>
+	const moduleInit = ['tool'];
+
+	layui.use(['form', 'layer', 'jquery', 'laydate'], function() {
+		var laydate = layui.laydate;
+		laydate.render({
+			elem: '#leave-date', //指定元素
+			type: 'datetime',
+			range: true //开启范围选择
+		});
+
+
+
+		var form = layui.form;
+		var layer = layui.layer;
+		var $ = layui.jquery;  // 引入 jQuery
+		var tool = layui.tool;
+
+		// 监听签到按钮点击事件
+		$(document).on('click', 'button[lay-event="release"]', function(){
+			// 阻止默认行为
+			event.preventDefault();
+			// 执行你需要的操作
+			tool.side("/qzz/release_task/release");  // 假设这里是打开查看申请状况的页面
+		});
+
+
+	});
+
+
+
+	function gouguInit() {
+		var table = layui.table, tool = layui.tool, form = layui.form;
+		layui.pageTable = table.render({
+			elem: '#tasks_records',
+			toolbar: '#topbar',
+			url: '/qzz/release_task/index',
+			page: true,
+			even: true,
+			limits: [8, 16, 24, 32],
+			limit: 8,
+			cols: [[
+				{type: 'numbers', title: '序号', align: 'center', width: 80},
+				{field: 'created_name', title: '发布人', align: 'center'},
+				{field: 'created_at', title: '发布时间', align: 'center'},
+				{field: 'title', title: '任务标题', align: 'center'},
+				{field: 'due_date', title: '任务截止日期', align: 'center'},
+				{field: 'assigned_nickname', title: '发布对象', align: 'center'},
+				{
+					field: 'status',
+					title: '任务状态',
+					align: 'center',
+					templet: function (d) {
+						return d.status === 'completed'
+								? '<span style="color: #06c32c;">已完成</span>'
+								: '<span style="color: #ef0202;">进行中</span>';
+					}
+				}
+			]]
+		});
+
+		// 重置表格↺
+		document.getElementById('submit-res').addEventListener('click', function() {
+			// 执行 table.reload 方法
+			table.reload('tasks_records', {
+				url: '/qzz/release_task/index',
+				page: {
+					curr: 1 // 重新从第 1 页开始
+				}
+			});
+			// 将输入框内容设置为空字符串
+			document.getElementById('ID-laydate-shortcut-range-datetime').value = '';
+		});
+
+
+
+		// 监听时间选择 按钮 时间区间查询 点击事件
+		document.getElementById('submit-btn').addEventListener('click', function() {
+			console.log('按钮被点击了！');
+			// 获取输入框的值
+			var inputValue = document.getElementById('ID-laydate-shortcut-range-datetime').value;
+
+			// 分割输入的时间段，假设用户输入格式为 "开始时间 - 结束时间"
+			var timeRange = inputValue.split(' - ');
+
+			// 检查时间段是否正确
+			if (timeRange.length === 2) {
+				var startTime = timeRange[0].trim(); // 开始时间
+				var endTime = timeRange[1].trim();   // 结束时间
+				console.log(startTime, endTime);
+
+				if (startTime < endTime) {
+					// 这里可以将获取到的时间发送到后端或进行其他处理
+					table.reload('tasks_records', {
+						url: '/qzz/release_task/data?start=' + startTime + '&end=' + endTime, // 根据后端接口调整参数
+						page: {
+							curr: 1 // 重新从第 1 页开始
+						}
+					});
+				} else {
+					alert('请使用正确的格式输入时间段！');
+				}
+			} else {
+				alert('请使用正确的格式输入时间段！');
+			}
+		});
+
+
+
+		// 监听表头工具栏事件
+		table.on('toolbar(tb)', function (obj) {
+			if (obj.event === 'add') {
+				tool.side("url2");
+				return false;
+			}
+		});
+
+		// 监听表格行工具事件
+		table.on('tool(tb)', function (obj) {
+			var data = obj.data;
+			if (obj.event === 'edit') {
+				tool.side('url3?id=' + data.id);
+			} else if (obj.event === 'del') {
+				layer.confirm('确定要删除该记录吗?', {
+					icon: 3,
+					title: '提示'
+				}, function (index) {
+					let callback = function (e) {
+						layer.msg(e.msg);
+						if (e.code == 0) {
+							obj.del();
+						}
+					}
+					tool.delete("url4", {id: data.id}, callback);
+					layer.close(index);
+				});
+			}
+			return false;
+		});
+
+		// 监听搜索提交
+		form.on('submit()', function (data) {
+			layui.pageTable.reload({
+				where: {
+					keywords: data.field.keywords,
+				},
+				page: {
+					curr: 1
+				}
+			});
+			return false;
+		});
+	}
+
+	layui.use(function () {
+		var laydate = layui.laydate;
+		var $ = layui.$;
+		var util = layui.util;
+
+		// 渲染日期
+		laydate.render({
+			elem: '#ID-laydate-cell-render',
+			position: 'static',
+			isPreview: false,
+			btns: ['now'],
+			theme: 'lunar',
+			autoConfirm: false,
+			ready: function (date) {
+				if (!this._previewEl) {
+					var key = this.elem.attr('lay-key');
+					var panelEl = $('#layui-laydate' + key);
+					this._previewEl = panelEl.find('.layui-laydate-preview');
+					this.cellRender(date);
+				}
+			},
+			change: function (value, date) {
+				this.cellRender(date);
+			},
+			onNow: function (value, date) {
+				this.cellRender(date);
+			},
+			cellRender: function (ymd, render, info) {
+				// 这里是渲染农历和假日的逻辑
+				// ... （省略具体逻辑）
+			},
+		});
+	});
+
+	// 实时更新系统时间
+	function updateTime() {
+		const now = new Date();
+		const year = now.getFullYear();
+		const month = String(now.getMonth() + 1).padStart(2, '0'); // 月份从0开始，所以要加1
+		const day = String(now.getDate()).padStart(2, '0');
+		const hours = String(now.getHours()).padStart(2, '0');
+		const minutes = String(now.getMinutes()).padStart(2, '0');
+		const seconds = String(now.getSeconds()).padStart(2, '0');
+
+		// 拼接年月日和时间
+		const currentTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+
+		// 显示到页面上
+		document.getElementById('system-time').textContent = currentTime;
+	}
+
+	// 初次加载时执行
+	updateTime();
+	// 每秒更新一次
+	setInterval(updateTime, 1000);
+
+	layui.use(function(){
+		var laydate = layui.laydate;
+		var util = layui.util;
+		// 日期时间范围
+		laydate.render({
+			elem: "#ID-laydate-shortcut-range-datetime",
+			type: "datetime",
+			range: true,
+			shortcuts: [
+				{
+					text: "上个月",
+					value: function () {
+						var date = new Date();
+						var year = date.getFullYear();
+						var month = date.getMonth();
+						return [
+							new Date(year, month - 1, 1),
+							new Date(year, month, 0, 23, 59, 59)
+						];
+					}
+				},
+				{
+					text: "这个月",
+					value: function () {
+						var date = new Date();
+						var year = date.getFullYear();
+						var month = date.getMonth();
+						return [
+							new Date(year, month, 1),
+							new Date(year, month + 1, 0, 23, 59, 59)
+						];
+					}
+				},
+				{
+					text: "下个月",
+					value: function () {
+						var date = new Date();
+						var year = date.getFullYear();
+						var month = date.getMonth();
+						return [
+							new Date(year, month + 1, 1),
+							new Date(year, month + 2, 0, 23, 59, 59)
+						];
+					}
+				}
+			]
+		});
+	});
+
+
+</script>
+{/block}
+
