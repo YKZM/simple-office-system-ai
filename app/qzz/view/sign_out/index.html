@@ -1,0 +1,694 @@
+{extend name="common/base" /}
+
+<!-- 主体 -->
+{block name="body"}
+<div class="container">
+    <div class="layui-card">
+        <div class="laytable-cell-space">
+            <h1 class="title">欢迎使用签退模块，祝您生活愉快！
+                <div class="aurora">
+                    <div class="aurora__item"></div>
+                    <div class="aurora__item"></div>
+                    <div class="aurora__item"></div>
+                    <div class="aurora__item"></div>
+                </div>
+            </h1>
+        </div>
+    </div>
+
+
+    <div class="layui-fluid">
+        <div class="layui-card">
+            <!--信息显示区-->
+            <div class="layui-row">
+                <div class="layui-col-md9" style="text-align: center;">
+                    <div class="layui-bg-cyan"
+                         style="height: 70px; display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: bold; text-align: center;">
+                        <div class="time-display" id="db-name">
+                            <h1 style="font-size: 24px; ">签退记录</h1>
+                        </div>
+                    </div>
+                </div>
+                <div class="layui-col-md3">
+                    <div class="layui-bg-green"
+                         style="height: 70px; display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: bold; text-align: center;">
+                        <div class="text-display" id="system-time" style="margin-left: 10px;"></div>
+                    </div>
+                </div>
+            </div>
+
+
+            <!--签退及日历显示模块-->
+            <div class="">
+                <table style="width: 100%; height: 100%">
+                    <tr>
+                        <td style="width: 100%; height: 100%; display: flex; justify-content: flex-start; ">
+                            <div class="laytable-cell-space" style="width: 100%; display: flex; align-items: flex-end;">
+                                <div class="layui-form-item" style="display: flex; align-items: center;">
+                                    <label class="layui-form-label">
+                                        <button type="button" class="layui-btn layui-btn-lg">按照日期时间范围查询</button>
+                                    </label>
+                                    <div class="layui-input-block">
+                                        <input type="text" class="layui-input" style="width: 567px; text-align: center" id="ID-laydate-shortcut-range-datetime" placeholder=" - ">
+                                    </div>
+                                    <label class="layui-form-label" >
+                                        <button type="button" id="submit-btn" class="layui-btn layui-btn-lg">点击查询</button>
+                                    </label>
+                                    <div style="width: 45px; margin-left: 20px;">
+                                        <button id="submit-res" type="button" class="layui-btn layui-btn-fluid">↺</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td style="text-align: center; padding-top: 10px; vertical-align: top">
+<!--                            <button id="signOutBtn" type="button" class="layui-btn layui-btn-lg layui-btn-normal layui-anim-scale">-->
+<!--                                点击签退-->
+<!--                            </button>-->
+                            <button class="like-button" id="signOutBtn">
+                                <div class="like-wrapper">
+                                    <svg class="heart" width="24" height="24" viewBox="0 0 24 24">
+                                        <path
+                                                d="M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5C2,5.41 4.42,3 7.5,3C9.24,3 10.91,3.81 12,5.08C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z">
+                                        </path>
+                                    </svg>
+                                    点击签退
+                                </div>
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+
+                        <div class="scroll-container">
+                            <div class="scroll-text">
+                                18:00之后可以签退 | 18:20之后签退，则[ 18:20 - 实际签退时间 ] 将视为加班时间
+                            </div>
+                        </div>
+                    </tr>
+                    <tr>
+                        <td style="width: 100%; height: 100%; vertical-align: top; ">
+                            <table id="attendance_records" style=""></table>
+                        </td>
+                        <td align="right" valign="bottom">
+                            <div class="layui-inline" id="ID-laydate-cell-render"></div>
+                        </td>
+                    </tr>
+                </table>
+
+            </div>
+
+        </div>
+    </div>
+
+
+</div>
+
+{/block}
+<!-- /主体 -->
+
+<!-- 脚本 -->
+{block name="script"}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lunar-javascript/1.6.12/lunar.min.js"></script>
+<script src="//unpkg.com/layui@2.9.18/dist/layui.js"></script>
+<script>
+    const moduleInit = ['tool'];
+
+    function gouguInit() {
+        var table = layui.table, tool = layui.tool, form = layui.form;
+        layui.pageTable = table.render({
+            elem: '#attendance_records',
+            toolbar: '#topbar',
+            url: '/qzz/sign_out/index',
+            page: true,
+            even: true,
+            limits: [8, 16, 24, 32],
+            limit: 8,
+            cols: [[
+                {type: 'numbers', title: '序号', align: 'center', width: 80},  // id字段可以用序号
+                {field: 'check_out_time', title: '签退时间', align: 'center'},  // 对应数据库的 'check_out_time'
+                {
+                    field: 'overtime_hours',
+                    title: '加班时长',
+                    align: 'center',
+                    templet: function(d) {
+                        // 如果 overtime_hours 不是“未加班”，则显示为红色字体
+                        return d.overtime_hours !== '未加班'
+                            ? '<span style="color:red;">' + d.overtime_hours + '</span>'
+                            : d.overtime_hours;
+                    }
+                }
+            ]]
+        });
+
+        // 重置表格↺
+        document.getElementById('submit-res').addEventListener('click', function() {
+            // 执行 table.reload 方法
+            table.reload('attendance_records', {
+                url: '/qzz/sign_out/data',
+                page: {
+                    curr: 1 // 重新从第 1 页开始
+                }
+            });
+            // 将输入框内容设置为空字符串
+            document.getElementById('ID-laydate-shortcut-range-datetime').value = '';
+        });
+
+        // 监听时间选择 按钮 时间区间查询 点击事件
+        document.getElementById('submit-btn').addEventListener('click', function() {
+            // 获取输入框的值
+            var inputValue = document.getElementById('ID-laydate-shortcut-range-datetime').value;
+
+            // 分割输入的时间段，假设用户输入格式为 "开始时间 - 结束时间"
+            var timeRange = inputValue.split(' - ');
+
+            // 检查时间段是否正确
+            if (timeRange.length === 2) {
+                const startTime = timeRange[0].trim(); // 开始时间
+                const endTime = timeRange[1].trim();   // 结束时间
+
+                if (startTime < endTime) {
+                    // 这里可以将获取到的时间发送到后端或进行其他处理
+                    table.reload('attendance_records', {
+                        url: '/qzz/sign_out/data?start=' + startTime + '&end=' + endTime, // 根据后端接口调整参数
+                        page: {
+                            curr: 1 // 重新从第 1 页开始
+                        }
+                    });
+                } else {
+                    alert('请使用正确的格式输入时间段！');
+                }
+            } else {
+                alert('请使用正确的格式输入时间段！');
+            }
+        });
+
+
+
+
+        // 监听签到按钮点击事件
+        document.querySelector('#signOutBtn').addEventListener('click', function () {
+            signOutBtn.classList.toggle("active");
+            // 获取当前时间
+            const now2 = new Date();
+            // 获取各个部分
+            const year = now2.getFullYear();
+            const month = String(now2.getMonth() + 1).padStart(2, '0'); // 月份从 0 开始
+            const day = String(now2.getDate()).padStart(2, '0');
+            const hours = String(now2.getHours()).padStart(2, '0');
+            const minutes = String(now2.getMinutes()).padStart(2, '0');
+            const seconds = String(now2.getSeconds()).padStart(2, '0');
+            // 拼接成 'YYYY-MM-DD HH:MM:SS' 格式
+            const checkOutTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+            console.log('Check_out_time:', checkOutTime); // Check_out_time: 2024-10-18 22:26:39
+
+            // 获取当前时间的小时、分钟和秒
+            const now = new Date();
+            const currentHours = now.getHours();
+            const currentMinutes = now.getMinutes();
+            const currentSeconds = now.getSeconds();
+
+            // 定义允许签到的开始和结束时间（小时、分钟和秒）
+            const startTime = [18, 0, 0];  // 18:00:00
+
+            if (currentHours < startTime[0] ||
+                (currentHours === startTime[0] && currentMinutes < startTime[1]) ||
+                (currentHours === startTime[0] && currentMinutes === startTime[1] && currentSeconds < startTime[2])) {
+                console.log('不在允许的时间范围内');
+                layer.msg('签退失败：不在允许的时间范围内');
+            } else {
+                // 发送 AJAX 请求插入签到记录
+                layui.$.ajax({
+                    url: '/qzz/sign_out/add', // 后端处理签到的 URL
+                    method: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({
+                        check_out_time: checkOutTime,
+                        overtime_hours: 0
+                    }),
+                    success: function (response) {
+                        // console.log('10小时前的时间:', response.data.timeMinus10Hours);
+                        // console.log('8小时前的时间:', response.data.timeMinus8Hours);
+                        // console.log('check_out_time:', response.data.check_out_time);
+
+                        // 处理成功后的逻辑
+                        if (response.code === "1") {
+                            layer.msg('您已签退，不能重复签退');
+                        } else if (response.code === "0") {
+                            layer.msg('签退成功');
+                            layui.pageTable.reload();
+                        } else if (response.code === "2"){
+                            layer.msg('未查询到您今日签到，无法进行签退');
+                        }
+                    },
+                    error: function () {
+                        layer.msg('网络错误，请稍后再试');
+                    }
+                });
+
+            }
+
+
+        });
+
+        // 监听表头工具栏事件
+        table.on('toolbar(tb)', function (obj) {
+            if (obj.event === 'add') {
+                tool.side("url2");
+                return false;
+            }
+        });
+
+        // 监听表格行工具事件
+        table.on('tool(tb)', function (obj) {
+            var data = obj.data;
+            if (obj.event === 'edit') {
+                tool.side('url3?id=' + data.id);
+            } else if (obj.event === 'del') {
+                layer.confirm('确定要删除该记录吗?', {
+                    icon: 3,
+                    title: '提示'
+                }, function (index) {
+                    let callback = function (e) {
+                        layer.msg(e.msg);
+                        if (e.code == 0) {
+                            obj.del();
+                        }
+                    }
+                    tool.delete("url4", {id: data.id}, callback);
+                    layer.close(index);
+                });
+            }
+            return false;
+        });
+
+        // 监听搜索提交
+        form.on('submit()', function (data) {
+            layui.pageTable.reload({
+                where: {
+                    keywords: data.field.keywords,
+                },
+                page: {
+                    curr: 1
+                }
+            });
+            return false;
+        });
+    }
+
+    layui.use(function () {
+        var laydate = layui.laydate;
+        var $ = layui.$;
+        var util = layui.util;
+
+        // 渲染日期
+        laydate.render({
+            elem: '#ID-laydate-cell-render',
+            position: 'static',
+            isPreview: false,
+            btns: ['now'],
+            theme: 'lunar',
+            autoConfirm: false,
+            ready: function (date) {
+                if (!this._previewEl) {
+                    var key = this.elem.attr('lay-key');
+                    var panelEl = $('#layui-laydate' + key);
+                    this._previewEl = panelEl.find('.layui-laydate-preview');
+                    this.cellRender(date);
+                }
+            },
+            change: function (value, date) {
+                this.cellRender(date);
+            },
+            onNow: function (value, date) {
+                this.cellRender(date);
+            },
+            cellRender: function (ymd, render, info) {
+                // 这里是渲染农历和假日的逻辑
+                // ... （省略具体逻辑）
+            },
+        });
+    });
+
+    // 实时更新系统时间
+    function updateTime() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0'); // 月份从0开始，所以要加1
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const seconds = String(now.getSeconds()).padStart(2, '0');
+
+        // 拼接年月日和时间
+        const currentTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+
+        // 显示到页面上
+        document.getElementById('system-time').textContent = currentTime;
+    }
+
+    // 初次加载时执行
+    updateTime();
+    // 每秒更新一次
+    setInterval(updateTime, 1000);
+
+    layui.use(function(){
+        var laydate = layui.laydate;
+        var util = layui.util;
+        // 日期时间范围
+        laydate.render({
+        elem: "#ID-laydate-shortcut-range-datetime",
+        type: "datetime",
+        range: true,
+        shortcuts: [
+            {
+                text: "上个月",
+                value: function () {
+                    var date = new Date();
+                    var year = date.getFullYear();
+                    var month = date.getMonth();
+                    return [
+                        new Date(year, month - 1, 1),
+                        new Date(year, month, 0, 23, 59, 59)
+                    ];
+                }
+            },
+            {
+                text: "这个月",
+                value: function () {
+                    var date = new Date();
+                    var year = date.getFullYear();
+                    var month = date.getMonth();
+                    return [
+                        new Date(year, month, 1),
+                        new Date(year, month + 1, 0, 23, 59, 59)
+                    ];
+                }
+            },
+            {
+                text: "下个月",
+                value: function () {
+                    var date = new Date();
+                    var year = date.getFullYear();
+                    var month = date.getMonth();
+                    return [
+                        new Date(year, month + 1, 1),
+                        new Date(year, month + 2, 0, 23, 59, 59)
+                    ];
+                }
+            }
+        ]
+    });
+    });
+
+
+</script>
+<style>
+
+    :root {
+        --color-bg: #FDF1F2;
+        --color-heart: #EA442B;
+        --easing: cubic-bezier(.7, 0, .3, 1);
+        --duration: .5s;
+    }
+
+    /* 调整按钮大小和整体缩小 */
+    .like-button {
+        border: 2px solid black;
+        font-size: 18px; /* 调整文字大小 */
+        appearance: none;
+        border-radius: 8px;
+        background: white;
+        padding: 10px 20px; /* 控制内边距 */
+        margin: 0;
+        outline: none;
+        z-index: 2;
+        cursor: pointer;
+        transition: transform var(--duration) var(--easing);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .like-wrapper {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .heart {
+        width: 1em;
+        height: 1em;
+        display: inline-block;
+        margin-right: 8px; /* 图标与文字的间距 */
+        transform-origin: center 80%;
+    }
+
+    .heart>path {
+        stroke: var(--color-heart);
+        stroke-width: 2;
+        fill: transparent;
+        transition: fill var(--duration) var(--easing);
+    }
+
+    .like-button.active .heart>path {
+        fill: var(--color-heart);
+    }
+
+
+
+
+
+
+    .scroll-container {
+        overflow: hidden;
+        white-space: nowrap;
+        width: 100%;
+        background-color: #f0f0f0;
+        border: 1px solid #ddd;
+        padding: 10px 0;
+        position: relative;
+    }
+
+    .scroll-text {
+        display: inline-block;
+        padding-left: 100%;
+        animation: scroll 30s linear infinite;
+        font-size: 18px;
+        color: #333;
+    }
+
+    /* 添加两个连续的滚动内容 */
+    .scroll-container .scroll-text:nth-child(1) {
+        animation-delay: 0s;
+    }
+
+    .scroll-container .scroll-text:nth-child(2) {
+        animation-delay: 12s; /* 第二份内容的滚动延迟，保持连贯 */
+    }
+
+    @keyframes scroll {
+        from {
+            transform: translateX(0%);
+        }
+        to {
+            transform: translateX(-100%);
+        }
+    }
+
+
+
+
+    .layui-card {
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); /* 添加阴影效果 */
+        transition: box-shadow 0.3s ease; /* 添加平滑过渡效果 */
+    }
+
+    .layui-card:hover {
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3); /* 鼠标悬停时增强阴影效果 */
+    }
+
+
+
+
+    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;800&display=swap");
+
+    :root {
+        --bg: #ffffff;
+        --clr-1: #00c2ff;
+        --clr-2: #33ff8c;
+        --clr-3: #ffc640;
+        --clr-4: #e54cff;
+        --blur: 1rem;
+        --fs: clamp(3rem, 8vw, 7rem);
+        --ls: clamp(-1.75px, -0.25vw, -3.5px);
+    }
+
+    /*body {*/
+    /*    min-height: 100vh;*/
+    /*    display: grid;*/
+    /*    place-items: center;*/
+    /*    background-color: var(--bg);*/
+    /*    color: #fff;*/
+    /*    font-family: "Inter", "DM Sans", Arial, sans-serif;*/
+    /*}*/
+
+    .content {
+        text-align: center;
+    }
+
+    /* .title 样式仅作用于 h1.title */
+    .title {
+        font-size: 36px;
+        font-weight: 800;
+        letter-spacing: var(--ls);
+        position: relative;
+        overflow: hidden;
+        background: var(--bg);
+        margin: 0;
+        color: #b3254e;
+    }
+
+    /* .aurora 样式仅作用于 .aurora 容器和内部的 .aurora__item 元素 */
+    .title .aurora {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 2;
+        mix-blend-mode: darken;
+        pointer-events: none;
+    }
+
+    .title .aurora__item {
+        overflow: hidden;
+        position: absolute;
+        width: 60vw;
+        height: 60vw;
+        background-color: var(--clr-1);
+        border-radius: 37% 29% 27% 27% / 28% 25% 41% 37%;
+        filter: blur(var(--blur));
+        mix-blend-mode: overlay;
+    }
+
+    .title .aurora__item:nth-of-type(1) {
+        top: -50%;
+        animation: aurora-border 6s ease-in-out infinite, aurora-1 12s ease-in-out infinite alternate;
+    }
+
+    .title .aurora__item:nth-of-type(2) {
+        background-color: var(--clr-3);
+        right: 0;
+        top: 0;
+        animation: aurora-border 6s ease-in-out infinite, aurora-2 12s ease-in-out infinite alternate;
+    }
+
+    .title .aurora__item:nth-of-type(3) {
+        background-color: var(--clr-2);
+        left: 0;
+        bottom: 0;
+        animation: aurora-border 6s ease-in-out infinite, aurora-3 8s ease-in-out infinite alternate;
+    }
+
+    .title .aurora__item:nth-of-type(4) {
+        background-color: var(--clr-4);
+        right: 0;
+        bottom: -50%;
+        animation: aurora-border 6s ease-in-out infinite, aurora-4 24s ease-in-out infinite alternate;
+    }
+
+    @keyframes aurora-1 {
+        0% {
+            top: 0;
+            right: 0;
+        }
+        50% {
+            top: 100%;
+            right: 75%;
+        }
+        75% {
+            top: 100%;
+            right: 25%;
+        }
+        100% {
+            top: 0;
+            right: 0;
+        }
+    }
+
+    @keyframes aurora-2 {
+        0% {
+            top: -50%;
+            left: 0%;
+        }
+        60% {
+            top: 100%;
+            left: 75%;
+        }
+        85% {
+            top: 100%;
+            left: 25%;
+        }
+        100% {
+            top: -50%;
+            left: 0%;
+        }
+    }
+
+    @keyframes aurora-3 {
+        0% {
+            bottom: 0;
+            left: 0;
+        }
+        40% {
+            bottom: 100%;
+            left: 75%;
+        }
+        65% {
+            bottom: 40%;
+            left: 50%;
+        }
+        100% {
+            bottom: 0;
+            left: 0;
+        }
+    }
+
+    @keyframes aurora-4 {
+        0% {
+            bottom: -50%;
+            right: 0;
+        }
+        50% {
+            bottom: 0%;
+            right: 40%;
+        }
+        90% {
+            bottom: 50%;
+            right: 25%;
+        }
+        100% {
+            bottom: -50%;
+            right: 0;
+        }
+    }
+
+    @keyframes aurora-border {
+        0% {
+            border-radius: 37% 29% 27% 27% / 28% 25% 41% 37%;
+        }
+        25% {
+            border-radius: 47% 29% 39% 49% / 61% 19% 66% 26%;
+        }
+        50% {
+            border-radius: 57% 23% 47% 72% / 63% 17% 66% 33%;
+        }
+        75% {
+            border-radius: 28% 49% 29% 100% / 93% 20% 64% 25%;
+        }
+        100% {
+            border-radius: 37% 29% 27% 27% / 28% 25% 41% 37%;
+        }
+    }
+</style>
+{/block}
+
