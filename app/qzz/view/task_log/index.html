@@ -1,0 +1,370 @@
+{extend name="common/base"/}
+<!-- 主体 -->
+{block name="body"}
+<div class="p-3">
+    <form class="layui-form gg-form-bar border-t border-x">
+        <div class="layui-input-inline" style="width:200px; margin-left: 24px;">
+                <input id="search1" type="text" name="keywords" placeholder="按照任务标题搜索" class="layui-input"/>
+        </div>
+
+        <div class="layui-input-inline" style="margin-left: 20px;">
+            <button id="search-btn" class="layui-btn layui-btn-normal" lay-submit>点击搜索</button>
+        </div>
+        <div class="layui-input-inline" style="  width: 45px; margin-left: 20px;">
+            <button id="submit-res" type="button" class="layui-btn layui-btn-fluid">↺</button>
+        </div>
+        <div class="layui-input-inline" style="margin-left: 660px">
+            <div style="margin-top: 0px;">切换日间/夜间模式</div>
+            <div style="margin-left: 37px"><input type="checkbox" name="AAA" lay-skin="switch" lay-filter="theme-switch"></div>
+        </div>
+
+    </form>
+    <table id="type" style=""></table>
+</div>
+
+
+<script type="text/html" id="bar">
+    <a class="layui-btn layui-btn-xs" lay-event="edit">完成提交</a>
+</script>
+{/block}
+<!-- /主体 -->
+
+<!-- 脚本 -->
+{block name="script"}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lunar-javascript/1.6.12/lunar.min.js"></script>
+<script src="//unpkg.com/layui@2.9.18/dist/layui.js"></script>
+<script>
+    const moduleInit = ['tool'];
+
+
+    function gouguInit() {
+        var table = layui.table, tool = layui.tool, form = layui.form, util = layui.util;
+
+        layui.pageTable = table.render({
+            elem: '#type',  // 对应 HTML 中的元素 ID
+            toolbar: '#toolbar',
+            page: true,
+            limits: [10, 20, 30, 50],
+            limit: 10,
+            even: true,  // 奇偶行变色
+            url: '/qzz/task_log/index',  // 数据接口
+            cols: [[
+                {type: 'numbers', title: '序号', align: 'center', width: 80},
+                {field: 'title', title: '任务标题', align: 'center', width: 130},
+                {field: 'publisher', title: '发布人', align: 'center'},
+                {field: 'created_at', title: '开始时间', align: 'center'},
+                {field: 'due_date', title: '结束时间', align: 'center'},
+                {
+                    align: 'center',
+                    title: '查看任务详情',
+                    templet: function (d) {
+                        // 创建一个查看按钮
+                        return '<button class="layui-btn layui-btn-xs layui-btn-primary" lay-event="viewDetail">查看详情</button>';
+                    }
+                },
+                {
+                    align: 'center',
+                    title: '显示员工完成情况',
+                    templet: function (d) {
+                        // 创建一个显示员工完成情况的按钮
+                        return '<button class="layui-btn layui-btn-xs layui-btn-primary" lay-event="viewCompletion">查看完成情况</button>';
+                    }
+                }
+            ]],
+            done: function (res, curr, count) {
+                // 在渲染完成后监听按钮点击事件
+                var viewBtns = document.querySelectorAll('button[lay-event="viewDetail"]');
+                viewBtns.forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var tr = btn.closest('tr'); // 获取当前行
+                        var data = layui.table.cache['type'][tr.getAttribute('data-index')]; // 获取当前行的数据
+                        var description = data.description; // 获取任务描述
+
+                        // 弹出任务详情
+                        layer.open({
+                            type: 1,
+                            title: '任务详情',
+                            content: '<div style="padding: 20px;">' + description + '</div>',
+                            area: ['400px', '300px'], // 弹框的宽度和高度
+                            btn: ['关闭']
+                        });
+                    });
+                });
+
+                // 监听“显示员工完成情况”按钮的点击事件
+                var completionBtns = document.querySelectorAll('button[lay-event="viewCompletion"]');
+                completionBtns.forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var tr = btn.closest('tr'); // 获取当前行
+                        var data = layui.table.cache['type'][tr.getAttribute('data-index')]; // 获取当前行的数据
+                        var ids = data.ids.split(','); // 获取员工ID列表
+                        var employee_names = data.employee_name.split(','); // 获取员工ID列表
+                        var statuses = data.statuses.split(',').map(function(status) {
+                            return status.trim(); // 去除每个状态前后的空格
+                        });
+
+                        // 将每个员工ID与其状态一一对应并显示
+                        var statusList = employee_names.map(function (employee_name, index) {
+                            var statusText = employee_name + '——状态: ';
+
+                            // 根据状态添加不同的颜色并替换状态文本
+                            if (statuses[index] === 'in_progress') {
+                                statusText += '<span style="color: red;">进行中</span>'; // 进行中，红色
+                            } else if (statuses[index] === 'completed') {
+                                statusText += '<span style="color: green;">已完成</span>'; // 已完成，绿色
+                            }
+
+                            return statusText;
+                        }).join('<br>'); // 用 <br> 分行显示每个员工的状态
+
+                        // 弹出员工完成情况
+                        layer.open({
+                            type: 1,
+                            title: '员工完成情况',
+                            content: '<div style="padding: 20px;">' + statusList + '</div>',
+                            area: ['400px', '300px'], // 弹框的宽度和高度
+                            btn: ['关闭']
+                        });
+                    });
+                });
+
+
+
+
+            }
+        });
+
+
+        //
+
+        // 监听 员工姓名 和 时间区间搜索 按钮的点击事件
+        document.getElementById('search-btn').addEventListener('click', function () {
+            event.preventDefault(); // 阻止表单默认提交行为
+            // 获取输入框的值
+
+            const keywords = document.getElementById('search1').value; // 获取关键词输入框的值
+
+
+            // 如果搜索框空，则显示
+            if (keywords === '') {
+                alert('请输入关键词搜索！');
+                return;
+            }
+
+
+            console.log(keywords);
+
+            // 重新加载表格并传递时间范围和关键词参数
+            table.reload('type', {
+                url: '/qzz/task_log/index', // 后端接口地址
+                where: {
+                    keywords: keywords
+                },
+                page: {
+                    curr: 1 // 重新从第 1 页开始
+                }
+            });
+        });
+
+
+        // 重置表格↺
+        document.getElementById('submit-res').addEventListener('click', function () {
+            // 执行 table.reload 方法
+            table.reload('type', {
+                url: '/qzz/task_log/index',
+                where: {
+                    keywords: '',
+                },
+                page: {
+                    curr: 1 // 重新从第 1 页开始
+                }
+            });
+            // 将输入框内容设置为空字符串
+            document.getElementById('search1').value = '';
+        });
+
+
+
+        //
+
+    }
+
+
+    
+    layui.use(['form'], function () {
+        var form = layui.form;
+
+        // 监听日间/夜间模式切换
+        form.on('switch(theme-switch)', function(data) {
+            if (data.elem.checked) {
+                // 切换到夜间模式
+                document.body.classList.add('night-mode');
+            } else {
+                // 切换回默认模式
+                document.body.classList.remove('night-mode');
+            }
+        });
+    });
+
+
+
+
+</script>
+<style>
+    /* 调整弹窗背景和文字颜色 */
+    body.night-mode .layui-layer {
+        background-color: #333; /* 弹窗背景色 */
+        color: white; /* 弹窗文字颜色 */
+    }
+
+    /* 调整弹窗内容背景 */
+    body.night-mode .layui-layer-content {
+        background-color: #555; /* 弹窗内容背景色 */
+        color: white; /* 内容文字颜色 */
+    }
+
+    /* 调整弹窗按钮样式 */
+    body.night-mode .layui-layer-btn {
+        background-color: #444; /* 按钮背景色 */
+        color: white; /* 按钮文字颜色 */
+    }
+
+    /* 调整弹窗标题背景色 */
+    body.night-mode .layui-layer-title {
+        background-color: #444; /* 标题背景色 */
+        color: white; /* 标题文字颜色 */
+    }
+
+
+
+    /* 修改查看任务详情按钮样式 */
+    body.night-mode .layui-btn[lay-event="viewDetail"] {
+        color: #ffffff;  /* 文字颜色 */
+        border-color: #ffffff; /* 边框颜色 */
+    }
+
+    /* 修改显示员工完成情况按钮样式 */
+    body.night-mode .layui-btn[lay-event="viewCompletion"] {
+        color: #ffffff;  /* 文字颜色 */
+        border-color: #ffffff; /* 边框颜色 */
+    }
+
+    /* 在鼠标悬浮时改变颜色 */
+    body.night-mode .layui-btn[lay-event="viewDetail"]:hover {
+        background-color: #45a049; /* 鼠标悬浮背景颜色 */
+        border-color: #45a049; /* 鼠标悬浮边框颜色 */
+    }
+
+    body.night-mode .layui-btn[lay-event="viewCompletion"]:hover {
+        background-color: #45a049; /* 鼠标悬浮背景颜色 */
+        border-color: #45a049; /* 鼠标悬浮边框颜色 */
+    }
+
+
+    body.night-mode {
+        background-color: #2e2e2e;
+        color: #ddd;
+    }
+
+    body.night-mode .layui-form {
+        background-color: #444;
+        color: #ddd;
+    }
+
+
+    /* 夜间模式下输入框背景和文字颜色 */
+    body.night-mode .layui-input {
+        background-color: #555;  /* 输入框背景颜色 */
+        color: #f0f0f0;          /* 输入框文字颜色 */
+        border-color: #444;      /* 输入框边框颜色 */
+    }
+
+    /* 输入框获得焦点时的样式 */
+    body.night-mode .layui-input:focus {
+        border-color: #00aaff;  /* 焦点时的边框颜色 */
+        background-color: #444; /* 焦点时的背景颜色 */
+        color: #fff;            /* 焦点时的文字颜色 */
+    }
+
+    /* 输入框的 placeholder 文字颜色 */
+    body.night-mode .layui-input::placeholder {
+        color: #bbb; /* 设置placeholder文字颜色 */
+    }
+
+    /* 改变日期区间输入框的样式 */
+    body.night-mode #ID-laydate-shortcut-range-datetime {
+        background-color: #555;  /* 日期输入框背景颜色 */
+        color: #f0f0f0;          /* 日期输入框文字颜色 */
+        border-color: #444;      /* 日期输入框边框颜色 */
+    }
+
+    /* 改变日期区间输入框的 placeholder 文字颜色 */
+    body.night-mode #ID-laydate-shortcut-range-datetime::placeholder {
+        color: #bbb; /* 设置日期输入框的 placeholder 文字颜色 */
+    }
+
+
+
+
+    /* 表格标题和数据 */
+    body.night-mode .layui-table th {
+        background-color: #555;
+        color: #fff;
+    }
+
+    body.night-mode .layui-table td {
+        background-color: #444;
+        color: #f0f0f0;
+    }
+    /* 夜间模式下的迟到和加班字体颜色 */
+    body.night-mode .layui-table td span {
+        color: #f0f0f0 !important;  /* 将默认的字体颜色设为白色 */
+    }
+
+    /* 迟到的字体颜色 */
+    body.night-mode .layui-table td span[style*="color: red;"] {
+        color: #ff6347 !important; /* 红色调整为一种亮色，如番茄色 */
+    }
+
+    /* 未迟到的字体颜色 */
+    body.night-mode .layui-table td span[style*="color: blue;"] {
+        color: #87cefa !important; /* 蓝色调整为浅蓝色 */
+    }
+
+    /* 加班的字体颜色 */
+    body.night-mode .layui-table td span[style*="color: red;"]:not([style*="color: blue;"]) {
+        color: #ff4500 !important; /* 将加班的红色调整为另一种亮色 */
+    }
+
+    /* 未加班的字体颜色 */
+    body.night-mode .layui-table td span[style*="color: blue;"]:not([style*="color: red;"]) {
+        color: #add8e6 !important; /* 将未加班的蓝色调整为浅蓝色 */
+    }
+
+
+    /* 表格行高亮颜色 */
+    body.night-mode .layui-table tr:hover {
+        background-color: #444;
+    }
+
+    body.night-mode .layui-table-column {
+        background-color: #444;
+        color: #ddd;
+    }
+
+    body.night-mode .layui-laypage-btn {
+        background-color: #444;
+        color: #ddd;
+    }
+
+    body.night-mode select {
+        background-color: #444;
+        color: #ddd;
+    }
+
+
+
+
+</style>
+{/block}
+<!-- /脚本 -->
