@@ -1,0 +1,344 @@
+{extend name="common/base" /}
+
+<!-- 主体 -->
+{block name="body"}
+<div class="container">
+    <div class="laytable-cell-space">
+        <h1 style="font-size: 36px; padding: 10px 0;">欢迎使用出差模块</h1>
+        <hr class="layui-border-green">
+    </div>
+
+    <!--请假申请模块-->
+    <div class="layui-row" style="display: flex; justify-content: center; align-items: center; height: 80vh;">
+        <div class="layui-col-md6">
+            <div class="layui-card" style="border: 2px solid #16baaa; border-radius: 5px;">
+                <div class="layui-card-header" style="text-align: center; font-size: 20px;">出差申请
+                    <span style="display: block; width: 100%; height: 1.5px; background-color: #16baaa; position: absolute; bottom: -5px; left: 0;"></span>
+                </div>
+                <div class="layui-card-body">
+                    <form class="layui-form" action="" method="post" id="leaveForm">
+                        <div class="layui-form-item">
+                            <label class="layui-form-label">姓名</label>
+                            <div class="layui-input-block">
+                                <input type="text" name="name" required lay-verify="required" placeholder="请输入姓名"
+                                       class="layui-input" value="{$userName}" readonly>
+                            </div>
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">出差目的地</label>
+                                <!-- 省份选择 -->
+                                <div class="layui-col-md4">
+                                    <div class="layui-input-wrap">
+                                        <div class="layui-input-prefix">
+                                            <i class="layui-icon layui-icon-form"></i>
+                                        </div>
+                                        <select id="province" name="province" lay-filter="province"
+                                                onchange="updateCities()">
+                                            <option value="">请选择省份</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- 市区选择 -->
+                                <div class="layui-col-md4">
+                                    <div class="layui-input-wrap">
+                                        <div class="layui-input-prefix">
+                                            <i class="layui-icon layui-icon-form"></i>
+                                        </div>
+                                        <select id="city" name="city">
+                                            <option value="">请选择市区</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">出差目的</label>
+                                <div class="layui-input-block">
+                                    <textarea name="purpose" required lay-verify="required" placeholder="请输入出差原因"
+                                              class="layui-textarea"></textarea>
+                                </div>
+                            </div>
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">出差时间</label>
+                                <div class="layui-input-block">
+                                    <input type="text" class="layui-input" id="leave-date" placeholder="选择出差时间"
+                                           required lay-verify="required" name="leave_date">
+                                </div>
+                            </div>
+                            <div class="layui-form-item">
+                                <div class="layui-input-block"
+                                     style="display: flex; justify-content: center; margin-left: -1px">
+                                    <button class="layui-btn" lay-submit lay-filter="submitLeave"
+                                            style="margin-right: 10px;">提交出差申请
+                                    </button>
+                                    <button class="layui-btn" lay-event="process">查看申请状况</button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{/block}
+<!-- /主体 -->
+
+<!-- 脚本 -->
+{block name="script"}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lunar-javascript/1.6.12/lunar.min.js"></script>
+<script src="//unpkg.com/layui@2.9.18/dist/layui.js"></script>
+
+
+<script>
+
+    layui.use(['form', 'layer', 'jquery'], function () {
+        var form = layui.form;
+        var $ = layui.jquery;
+        var layer = layui.layer;
+
+        // 省市数据
+        const provinceCityData = {
+            "北京": [
+                "东城区", "西城区", "朝阳区", "丰台区", "石景山区",
+                "海淀区", "门头沟区", "房山区", "通州区", "顺义区",
+                "昌平区", "大兴区", "怀柔区", "平谷区", "密云区",
+                "延庆区"
+            ],
+            "上海": [
+                "黄浦区", "徐汇区", "长宁区", "静安区", "普陀区",
+                "虹口区", "杨浦区", "闵行区", "宝山区", "嘉定区",
+                "浦东新区", "金山区", "松江区", "青浦区", "奉贤区",
+                "崇明区"
+            ],
+            "天津": [
+                "和平区", "河东区", "河西区", "南开区", "河北区",
+                "红桥区", "滨海新区", "东丽区", "西青区", "津南区",
+                "北辰区", "武清区", "宝坻区", "宁河区", "静海区",
+                "蓟州区"
+            ],
+            "重庆": [
+                "万州区", "涪陵区", "渝中区", "大渡口区", "江北区",
+                "沙坪坝区", "九龙坡区", "南岸区", "北碚区", "万盛区",
+                "双桥区", "渝北区", "巴南区", "黔江区", "长寿区",
+            ],
+            "河北": ["石家庄市", "唐山市", "秦皇岛市", "邯郸市", "邢台市"],
+            "山西": ["太原市", "临汾市", "大同市", "阳泉市", "长治市", "晋城市"],
+            "内蒙古": ["呼和浩特市", "包头市", "乌海市", "赤峰市", "通辽市"],
+            "辽宁": ["沈阳市", "大连市", "鞍山市", "抚顺市", "本溪市"],
+            "吉林": ["长春市", "吉林市", "四平市", "辽源市", "通化市"],
+            "黑龙江": ["哈尔滨市", "齐齐哈尔市", "鸡西市", "鹤岗市", "双鸭山市"],
+            "江苏": ["南京市", "苏州市", "无锡市", "常州市", "南通市"],
+            "浙江": ["杭州市", "宁波市", "温州市", "嘉兴市", "湖州市"],
+            "安徽": ["合肥市", "芜湖市", "蚌埠市", "淮南市", "马鞍山市"],
+            "福建": ["福州市", "厦门市", "莆田市", "三明市", "泉州市"],
+            "江西": ["南昌市", "景德镇市", "萍乡市", "九江市", "新余市"],
+            "山东": ["济南市", "青岛市", "淄博市", "枣庄市", "东营市"],
+            "河南": ["郑州市", "开封市", "洛阳市", "平顶山市", "安阳市"],
+            "湖北": ["武汉市", "黄石市", "十堰市", "宜昌市", "襄阳市"],
+            "湖南": ["长沙市", "株洲市", "湘潭市", "衡阳市", "邵阳市"],
+            "广东": ["广州市", "深圳市", "珠海市", "佛山市", "江门市"],
+            "广西": ["南宁市", "柳州市", "桂林市", "梧州市", "北海市"],
+            "海南": ["海口市", "三亚市", "三沙市", "儋州市", "五指山市"],
+            "四川": ["成都市", "自贡市", "攀枝花市", "泸州市", "德阳市"],
+            "贵州": ["贵阳市", "六盘水市", "遵义市", "安顺市", "毕节市"],
+            "云南": ["昆明市", "曲靖市", "玉溪市", "保山市", "昭通市"],
+            "西藏": ["拉萨市", "日喀则市", "昌都市", "林芝市", "山南市"],
+            "陕西": ["西安市", "铜川市", "宝鸡市", "咸阳市", "渭南市"],
+            "甘肃": ["兰州市", "嘉峪关市", "金昌市", "白银市", "天水市"],
+            "青海": ["西宁市", "海东市", "海北藏族自治州", "黄南藏族自治州", "海南藏族自治州"],
+            "宁夏": ["银川市", "石嘴山市", "吴忠市", "固原市", "中卫市"],
+            "新疆": ["乌鲁木齐市", "克拉玛依市", "吐鲁番市", "哈密市", "阿克苏地区"],
+            "香港": ["香港特别行政区"],
+            "澳门": ["澳门特别行政区"],
+            "台湾": ["台北市", "新北市", "桃园市", "台中市", "台南市"]
+        };
+
+        // 初始化省份选择框
+        function initProvinces() {
+            const provinceSelect = document.getElementById('province');
+            for (const province in provinceCityData) {
+                const option = document.createElement('option');
+                option.value = province;
+                option.text = province;
+                provinceSelect.add(option);
+            }
+            form.render('select'); // 渲染 select 选择框
+        }
+
+        // 根据省份更新城市选择框
+        function updateCities() {
+            const province = document.getElementById('province').value;
+            const citySelect = document.getElementById('city');
+            citySelect.innerHTML = '<option value="">请选择市区</option>'; // 清空之前的选项
+
+            if (province && provinceCityData[province]) {
+                const cities = provinceCityData[province];
+                cities.forEach(city => {
+                    const option = document.createElement('option');
+                    option.value = city;
+                    option.text = city;
+                    citySelect.add(option);
+                });
+            }
+            form.render('select'); // 渲染 select 选择框
+        }
+
+        // 页面加载时初始化省份选择框
+        $(document).ready(function() {
+            initProvinces();
+        });
+
+        // 监听省份变化
+        form.on('select(province)', function(data) {
+            updateCities(); // 更新城市
+        });
+
+
+
+
+        // 页面加载时初始化省份选择框
+        $(document).ready(function () {
+            initProvinces(); // 初始化省份
+            form.render('select'); // 确保初始化的省份渲染
+            var employeeStatus = "<?php echo htmlentities($employeeStatus); ?>";
+            var destination = "<?php echo htmlentities($destination); ?>"; // 省 ＋ 市/区
+            var province = "";
+            var city = "";
+
+            if (destination) {
+                var parts = destination.split("-");
+                province = parts[0]; // 省份
+                city = parts[1]; // 市或区
+            }
+
+            if (employeeStatus === "1") {
+                // 如果为 1，输入框自动填充数据库的字段
+                $('#province').val(province); // 设置省份
+
+
+                // 更新城市选择框后，再设置城市的值
+                updateCities(); // 必须先更新城市选项
+
+                $('#city').val(city); // 设置城市
+                form.render('select'); // 重新渲染城市选择框
+            }
+        });
+
+
+    });
+</script>
+
+
+<script>
+    const moduleInit = ['tool'];
+
+    layui.use(['form', 'layer', 'jquery', 'laydate'], function () {
+        var laydate = layui.laydate;
+        laydate.render({
+            elem: '#leave-date', //指定元素
+            type: 'datetime',
+            range: true //开启范围选择
+        });
+
+        var form = layui.form;
+        var layer = layui.layer;
+        var $ = layui.jquery;  // 引入 jQuery
+        var tool = layui.tool;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+        // 监听 "查看申请状况" 按钮点击事件
+        $(document).on('click', 'button[lay-event="process"]', function () {
+            // 阻止默认行为
+            event.preventDefault();
+            // 执行你需要的操作
+            tool.side("/qzz/trip/process");  // 假设这里是打开查看申请状况的页面
+        });
+
+
+///////////////////////////////////////////////////////////////////////////////////////////
+        // 页面加载时设置表单默认值
+
+        var employeeStatus = "<?php echo htmlentities($employeeStatus); ?>";
+        var startDate = "<?php echo htmlentities($startDate); ?>";
+        var endDate = "<?php echo htmlentities($endDate); ?>";
+        var purpose = "<?php echo htmlentities($purpose); ?>";
+        var status = "<?php echo htmlentities($status); ?>";
+
+
+        // console.log(employeeStatus); // 1
+        // console.log(startDate); // 2024-10-19 00:00:00
+
+
+        if (employeeStatus === "2") {
+            // 如果为 2，除姓名外，其他输入框置空
+            $('textarea[name="purpose"]').val('');
+            $('input[name="leave_date"]').val('');
+        } else if (employeeStatus === "1") {
+            // 如果为 1，输入框自动填充数据库的字段
+            $('textarea[name="purpose"]').val(purpose);
+            var dateRange = startDate + ' - ' + endDate;
+            $('input[name="leave_date"]').val(dateRange);
+            // 按键失效
+            const submitBtn = $('button[lay-filter="submitLeave"]');
+            if (status === "1") {
+                submitBtn.prop('disabled', true).text('已提交，请等待审批...'); // 更改按钮文本
+            } else if (status === "2") {
+                submitBtn.prop('disabled', true).text('已提交，审批通过...'); // 更改按钮文本
+            } else if (status === "3") {
+                submitBtn.prop('disabled', true).text('已提交，审批不通过...'); // 更改按钮文本
+            }
+        }
+        form.render();  // 更新表单渲染
+///////////////////////////////////////////////////////////////////////////////////////////
+        form.on('submit(submitLeave)', function (data) {
+            // 禁用提交按钮
+            const submitBtn = $('button[lay-filter="submitLeave"]');
+            submitBtn.prop('disabled', true).text('已提交，请等待审批...'); // 更改按钮文本
+
+            // 发送 Ajax 请求
+            $.ajax({
+                type: 'POST',
+                url: '/qzz/trip/add',  // 请假申请的后端接口
+                data: data.field,
+                success: function (res) {
+                    if (res.code === 0) {
+                        layer.msg(res.msg, {icon: 1}); // 提交成功
+                    } else {
+                        layer.msg(res.msg, {icon: 2}); // 提交失败
+                    }
+                },
+                error: function () {
+                    layer.msg('网络错误，请稍后重试', {icon: 2}); // 网络错误处理
+                },
+                // complete: function() {
+                //     // 在请求完成后启用按钮
+                //     submitBtn.prop('disabled', false).text('提交请假申请'); // 恢复按钮文本
+                // }
+            });
+
+            return false; // 阻止表单默认提交
+        });
+
+    });
+
+
+</script>
+
+<style>
+    .layui-card {
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); /* 添加阴影效果 */
+        transition: box-shadow 0.3s ease; /* 添加平滑过渡效果 */
+    }
+
+    .layui-card:hover {
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3); /* 鼠标悬停时增强阴影效果 */
+    }
+</style>
+
+{/block}
+

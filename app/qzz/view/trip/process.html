@@ -1,0 +1,178 @@
+{extend name="common/base" /}
+<!-- 主体 -->
+
+{block name="body"}
+<form class="layui-form p-4">
+    <h3 class="pb-3">申请状况</h3>
+    <table class="layui-table layui-table-form" id="tripStatusTable">
+        <thead>
+        <tr>
+            <th style="text-align: center;">提交申请时间</th>
+            <th style="text-align: center;">审批人</th>
+            <th style="text-align: center;">审批状态</th>
+            <th style="text-align: center;">审批时间</th>
+            <th style="text-align: center;">销差</th>
+        </tr>
+        </thead>
+        <tbody id="tripStatusBody">
+        </tbody>
+    </table>
+</form>
+{/block}
+<!-- /主体 -->
+
+<!-- 脚本 -->
+{block name="script"}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lunar-javascript/1.6.12/lunar.min.js"></script>
+<script src="//unpkg.com/layui@2.9.18/dist/layui.js"></script>
+<script>
+    layui.use(['form', 'layer', 'jquery', 'laydate'], function() {
+        var form = layui.form;
+        var $ = layui.jquery;  // 引入 jQuery
+
+        var employeeStatus = "<?php echo htmlentities($employeeStatus); ?>"; // 员工状态
+        var approvedName = "<?php echo htmlentities($approvedName); ?>"; // 审批人姓名
+        var approvedAt = "<?php echo htmlentities($approvedAt); ?>"; // 审批时间
+        var status = "<?php echo htmlentities($status); ?>"; // 审批状态
+        var createdAt = "<?php echo htmlentities($createdAt); ?>"; // 提交时间
+
+        // 用于存储表格数据
+        var tableData = [];
+
+        // 根据员工状态填充表格数据
+        if (employeeStatus === "2") {  // 已销假
+            tableData.push({
+                applicationTime: '-',
+                approve: '-',
+                approveStatus: '-',
+                approveTime: '-'
+            });
+        } else if (employeeStatus === "1") {  // 未销假
+            var approveStatus = '';
+            var approveClass = '';
+
+            if (status === "1") {
+                approveStatus = '已提交';
+                approveClass = '';  // 默认颜色
+            } else if (status === "2") {
+                approveStatus = '审批通过';
+                approveClass = 'text-green';  // 绿色字体
+            } else {
+                approveStatus = '驳回';
+                approveClass = 'text-red';  // 红色字体
+            }
+
+            tableData.push({
+                applicationTime: createdAt,
+                approve: approvedName,
+                approveStatus: `<span class="${approveClass}">${approveStatus}</span>`,
+                approveTime: approvedAt
+            });
+        }
+
+        // 填充表格
+        var $tbody = $('#tripStatusBody');
+        tableData.forEach(function(item) {
+            $tbody.append(`
+                <tr>
+                    <td style="text-align: center;">${item.applicationTime}</td>
+                    <td style="text-align: center;">${item.approve}</td>
+                    <td style="text-align: center;">${item.approveStatus}</td>
+                    <td style="text-align: center;">${item.approveTime}</td>
+                    <td style="vertical-align: middle;">
+                        <div class="layui-btn-container" style="text-align: center;">
+                            <button type="button" class="layui-btn layui-btn-sm cancelTripBtn" ${employeeStatus === "2" ? 'disabled' : ''}>点击销差</button>
+                        </div>
+                    </td>
+                </tr>
+            `);
+        });
+
+
+        $(document).on('click', '.cancelTripBtn', function() {
+            var leaveId = $(this).data('id');  // 获取当前行的请假申请ID
+            var $btn = $(this);  // 定义 $btn 为当前按钮
+
+            layer.confirm('确定要销差吗？', {
+                icon: 3,
+                title: '销假操作',
+                btn: ['确认销差', '取消操作']
+            }, function(index) {
+                // 点击“确认销假”后的回调
+                $.ajax({
+                    url: '/qzz/trip/cancelTrip',  // 替换为后端实际地址
+                    type: 'POST',
+                    data: { id: leaveId, employee_status: 2 },
+                    success: function(res) {
+                        if (res.success) {
+                            layer.msg('销差成功');
+                            // 更新按钮或状态显示
+                            $btn.prop('disabled', true); // 禁用按钮
+                            $btn.text('已销差'); // 更新按钮文本，显示为“已销假”或其他提示
+
+                            // 延时3秒刷新index页面
+                            setTimeout(function() {
+                                parent.location.reload();
+                            }, 3000);
+
+                        } else {
+                            layer.msg('销差失败');
+                        }
+                    },
+                    error: function() {
+                        layer.msg('请求失败');
+                    }
+                });
+                layer.close(index); // 关闭确认框
+            }, function(index) {
+                // 点击“取消操作”后的回调，关闭弹窗
+                layer.close(index);
+            });
+        });
+
+
+
+        form.render();  // 更新表单渲染
+    });
+</script>
+<style>
+    .text-green {
+        color: green;  /* 绿色字体 */
+    }
+    .text-red {
+        color: red;    /* 红色字体 */
+    }
+
+
+    .custom-layer .layui-layer-btn0 {
+        background-color: #f00 !important; /* 红色背景 */
+        color: #fff !important; /* 白色文字 */
+        border-color: #f00 !important; /* 红色边框 */
+    }
+    .custom-layer .layui-layer-btn1 {
+        background-color: #007bff; /* 设置“审批通过”按钮的颜色 */
+        color: #fff; /* 白色文字 */
+    }
+
+
+    /* 如果需要在其他地方使用这些按钮样式，也可以单独定义 */
+    .layui-layer-btn0 {
+        background-color: #007bff;
+        color: #fff;
+    }
+
+    .layui-layer-btn1 {
+        background-color: #f00 !important;
+        color: #fff !important;
+        border-color: #f00 !important;
+    }
+
+    /* 禁用按钮的样式 */
+    button[disabled] {
+        background-color: #ccc; /* 灰色背景 */
+        color: #666; /* 灰色文字 */
+        cursor: not-allowed; /* 禁用状态的光标 */
+    }
+</style>
+{/block}
+<!-- /脚本 -->
