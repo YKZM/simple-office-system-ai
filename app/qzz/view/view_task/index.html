@@ -1,0 +1,184 @@
+{extend name="common/base"/}
+<!-- 主体 -->
+{block name="body"}
+<div class="p-3">
+    <form class="layui-form gg-form-bar border-t border-x">
+        <div class="layui-input-inline" style="width:200px;">
+            <input id="search" type="text" name="keywords" placeholder="按照任务名称搜索" class="layui-input"/>
+        </div>
+        <div class="layui-input-inline">
+            <button class="layui-btn layui-btn-normal" lay-submit>点击搜索</button>
+        </div>
+        <div class="layui-input-inline" style="width: 45px; margin-left: 20px;">
+            <button id="submit-res" type="button" class="layui-btn layui-btn-fluid">↺</button>
+        </div>
+    </form>
+    <table id="type" style=""></table>
+</div>
+
+
+<script type="text/html" id="bar">
+    <a class="layui-btn layui-btn-xs" lay-event="edit">完成提交</a>
+</script>
+{/block}
+<!-- /主体 -->
+
+<!-- 脚本 -->
+{block name="script"}
+<script>
+    const moduleInit = ['tool'];
+
+
+
+    function gouguInit() {
+        var table = layui.table, tool = layui.tool, form = layui.form, util = layui.util;
+
+
+        layui.pageTable = table.render({
+            elem: '#type',  // 对应 HTML 中的元素 ID
+            toolbar: '#toolbar',
+            page: true,
+            limits: [10, 20, 30, 50],
+            limit: 10,
+            even: true,  // 奇偶行变色
+            url: '/qzz/view_task/index',  // 数据接口
+            cols: [[
+                {type: 'numbers', title: '序号', align: 'center', width: 80},
+                {field: 'title', title: '任务标题', align: 'center', width: 130},
+                {field: 'created_by_nickname', title: '发布人', align: 'center', width: 130},
+                {field: 'created_at', title: '发布时间', align: 'center'},
+                {field: 'due_date', title: '任务截止时间', align: 'center'},
+                {
+                    field: 'view_task', width: 130, align: 'center',
+                    title: '查看任务详情',
+                    templet: function (d) {
+                        return '<button class="layui-btn layui-btn-xs" onclick="viewTask(' + d.id + ')">点击查看</button>';
+                    }
+                },
+                {
+                    field: 'status', title: '任务状态', width: 130, align: 'center', templet: function (d) {
+                        return d.status === 'completed'
+                            ? '<span style="color: #06c32c;">已完成</span>'
+                            : '<span style="color: #ef0202;">进行中</span>';
+                    }
+                },
+                {
+                    title: '提交任务', align: 'center', width: 130,
+                    templet: function(d) {
+                        // 判断状态是否为已完成，如果是则禁用按钮
+                        if (d.status === 'completed') {
+                            return '<button class="layui-btn layui-btn-xs layui-btn-disabled" disabled>已完成</button>';
+                        } else {
+                            return '<button class="layui-btn layui-btn-xs" lay-event="edit">完成提交</button>';
+                        }
+                    }
+                }
+            ]]
+        });
+
+
+
+
+        // 点击完成
+        table.on('tool()', function(obj) {
+            var data = obj.data; // 获取当前行的数据
+            console.log(data);
+            if (obj.event === 'edit') {
+                // 弹出确认框
+                layer.confirm('是否确认完成任务？', { icon: 3, title: '提示' }, function(index) {
+                    // 点击“确认”后的回调
+                    $.ajax({
+                        url: '/qzz/view_task/updateStatus', // 后端接口地址
+                        type: 'POST',
+                        data: { id: data.id, status: 'completed' }, // 传递 id 和新状态
+                        success: function(res) {
+                            if (res.success) {
+                                layer.msg('状态更新成功');
+                                // 重新加载表格
+                                table.reload('type', {
+                                    url: '/qzz/view_task/index' // 重新加载表格数据
+                                });
+                            } else {
+                                layer.msg('状态更新失败');
+                            }
+                        },
+                        error: function() {
+                            layer.msg('请求失败');
+                        }
+                    });
+                    layer.close(index); // 关闭确认框
+                });
+            }
+        });
+
+        // 按照任务名称搜索
+        form.on('submit', function(data) {
+            // 获取输入框的值
+            const keywords = data.field.keywords; // 获取关键词
+            // 重新加载表格并传递关键词
+            table.reload('type', {
+                url: '/qzz/view_task/index',
+                where: {
+                    keywords: keywords // 传递关键词
+                },
+                page: {
+                    curr: 1 // 重新从第 1 页开始
+                }
+            });
+            return false; // 阻止表单默认提交
+        });
+
+
+
+        // 重置表格↺
+        document.getElementById('submit-res').addEventListener('click', function() {
+            // 执行 table.reload 方法
+            table.reload('type', {
+                url: '/qzz/view_task/index',
+                where: {
+                    keywords: '' // 不传递任何关键词以查看全部任务
+                },
+                page: {
+                    curr: 1 // 重新从第 1 页开始
+                }
+            });
+            // 将输入框内容设置为空字符串
+            document.getElementById('search').value = '';
+        });
+
+
+    }
+
+    function viewTask(taskId) {
+        // 发起 AJAX 请求获取任务详细信息
+        $.ajax({
+            url: '/qzz/view_task/details',  // 获取任务详细信息的接口
+            type: 'GET',
+            data: { id: taskId },
+            success: function(res) {
+                // 使用 layer 弹出描述信息
+                if (res.code === 0) {
+                    layer.open({
+                        title: '任务描述',
+                        content: res.data.description,  // 假设返回的数据中有描述字段
+                        area: ['600px', '400px'],  // 弹窗大小
+                        btn: ['关闭']
+                    });
+                } else {
+                    layer.msg(res.message);  // 显示错误信息
+                }
+            },
+            error: function() {
+                layer.msg('请求失败，请稍后重试！');
+            }
+        });
+    }
+
+
+
+
+
+
+</script>
+{/block}
+<!-- /脚本 -->
