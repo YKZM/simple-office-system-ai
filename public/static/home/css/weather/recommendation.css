@@ -1,0 +1,86 @@
+.recommendation-card {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 400px;
+    background: rgba(225, 223, 223, 0.95);
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    padding: 20px;
+    transform: translateY(100%);
+    opacity: 0;
+    transition: all 0.5s ease-out;
+    z-index: 1000;
+    backdrop-filter: blur(10px);
+}
+
+.recommendation-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: none;
+    color: #666;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: all 0.3s ease;
+}
+
+.recommendation-close:hover {
+    background: rgba(0, 0, 0, 0.1);
+    color: #333;
+}
+
+.recommendation-content {
+    margin-top: 10px;
+    margin-bottom: -20px;
+}
+
+.recommendation-item {
+    display: flex;
+    align-items: flex-start;
+    margin-bottom: 15px;
+    padding: 10px;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+}
+
+.recommendation-item:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.icon-wrapper {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f0f7ff;
+    border-radius: 10px;
+    margin-right: 15px;
+    color: #2196f3;
+}
+
+.text-wrapper {
+    flex: 1;
+}
+
+
+.recommendation-content h3 {
+    margin: 0 0 5px 0;
+    font-size: 16px;
+    color: #333;
+}
+
+.text-wrapper p {
+    margin: 0;
+    font-size: 14px;
+    color: #666;
+    line-height: 1.5;
+} 
